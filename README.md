@@ -53,12 +53,48 @@ The program opens the address in `config.json`:
 
 If PGN moves to a new web address, update it there and run the build again.
 
+## 🍎 Build PGN for Mac (for Rio, on your own Mac)
+
+GitHub doesn't give this account Mac computers yet, so the Mac program is built on your Mac. It takes one pasted line.
+
+1. On your Mac, open **Terminal**: press **⌘ + Space**, type `Terminal`, then press **Return**.
+2. Copy this whole line, paste it into Terminal (**⌘ + V**) and press **Return**:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/pgnthenetwork/pgn-desktop/main/build-mac.sh | bash
+   ```
+
+3. Wait 5–10 minutes. The script downloads the newest PGN files, gets the tools it needs (it doesn't ask for your Mac password) and builds **PGN.dmg**. When it says **✅ Done!**, Finder opens showing **PGN.dmg**.
+   - If it stops with ❌, read the message. It usually means the internet dropped, so just paste the line again.
+
+### Post the Mac file next to the Windows file
+
+1. Go to **github.com/pgnthenetwork/pgn-desktop/releases** and sign in.
+2. On the newest release (the top one), click the **✏️ pencil (Edit)** button.
+3. Drag **PGN.dmg** from Finder into the box that says **"Attach binaries by dropping them here"**.
+4. Wait for it to finish uploading, then click **Update release**.
+
+PGN notices the Mac file by itself. Mac supporters who click **Download** in PGN now go straight to it. Before the file is posted, they see a short "Add PGN to your Dock" guide instead.
+
+Do this again for each new version, after the Windows build has made a new release.
+
+### Remove the "unknown developer" warning (Apple signing, optional)
+
+This needs an **Apple Developer account** ($99 a year, from Apple). Apple can take 1–2 days to approve a new one.
+
+1. Join at **developer.apple.com/programs** with your Apple ID.
+2. Once approved, open **Xcode** (free in the App Store) → **Settings → Accounts**. Add your Apple ID, select your team, then click **Manage Certificates → + → Developer ID Application**. This puts the certificate on your Mac.
+3. Make an **app-specific password**: go to **appleid.apple.com → Sign-In and Security → App-Specific Passwords**, click **+** and name it "PGN".
+4. Find your **Team ID**: go to **developer.apple.com/account → Membership details** (10 letters and numbers).
+5. Run the same one line as above. The script finds the certificate by itself and asks for your Apple ID email, the app-specific password and the Team ID. Type them **into Terminal only**. They're never saved or uploaded. Apple then checks PGN (this adds a few minutes), and supporters no longer see a warning.
+
 ## Files in this folder
 
 | File | What it does |
 |---|---|
 | `main.js` | Opens the PGN window and sets up the tray / menu bar icon, open at sign-in, unread badge and the one-window rule. |
 | `preload.js` | Lets the PGN page send only its unread count to the program. It has no other access to your computer. |
+| `build-mac.sh` | Builds PGN.dmg on a Mac (and signs it when an Apple certificate is there). |
 | `config.json` | The PGN web address the program opens. |
 | `package.json` | Program name, version and build settings for Windows and Mac. |
 | `build/` | App icon, tray icon and the red unread dot. |
