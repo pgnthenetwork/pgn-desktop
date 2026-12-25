@@ -70,6 +70,7 @@ ipcMain.on("pgn:badge", (_e, n) => {
 const REPO = "pgnthenetwork/pgn-desktop";
 const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let winUpdater = null;
+let macSnoozed = ""; // the Mac version someone said "Later" to: don't ask again until a newer one
 let updateReady = false;
 function setupWindowsUpdates() {
   winUpdater = require("electron-updater").autoUpdater;
@@ -88,18 +89,21 @@ async function checkUpdates(manual = false) {
   if (!app.isPackaged) return;
   try {
     if (process.platform === "win32") {
+      if (updateReady && manual) { updateReady = false; winUpdater.emit("update-downloaded", { version: "update" }); return; } // already downloaded: ask to restart again
       const r = await winUpdater.checkForUpdates();
       if (manual && (!r || !newer(r.updateInfo.version, app.getVersion()))) dialog.showMessageBox(win, { type: "info", message: "PGN is up to date", detail: `You have PGN ${app.getVersion()}.` });
       return;
     }
     const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { "User-Agent": "PGN" } });
+    if (!res.ok) throw new Error(`GitHub ${res.status}`);
     const rel = await res.json();
     const latest = String(rel.tag_name || "").replace(/^[^0-9]*/, "");
-    if (latest && newer(latest, app.getVersion())) {
+    if (latest && newer(latest, app.getVersion()) && (manual || latest !== macSnoozed)) {
       const r = await dialog.showMessageBox(win, { type: "info", buttons: ["Download", "Later"], defaultId: 0, cancelId: 1,
         title: "PGN update", message: `PGN ${latest} is out`, detail: "Download the new PGN.dmg and drag it into Applications to replace this version." });
       if (r.response === 0) shell.openExternal(rel.html_url || `https://github.com/${REPO}/releases/latest`);
-    } else if (manual) {
+      else macSnoozed = latest;
+    } else if (manual && !newer(latest, app.getVersion())) {
       dialog.showMessageBox(win, { type: "info", message: "PGN is up to date", detail: `You have PGN ${app.getVersion()}.` });
     }
   } catch {
