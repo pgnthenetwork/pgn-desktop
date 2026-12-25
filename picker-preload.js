@@ -4,5 +4,5 @@ contextBridge.exposeInMainWorld("pgnPicker", {
   list: () => ipcRenderer.invoke("picker:list"),
   pick: (id) => ipcRenderer.send("picker:pick", String(id)),
   cancel: () => ipcRenderer.send("picker:pick", ""),
-  soundNote: process.platform === "win32" ? "🔊 Sound from your computer is shared too." : "🔊 Sound: on Mac, sharing sound needs macOS 13 or newer.",
+  soundNote: process.platform === "win32" ? "🔊 Sound from your computer is shared too." : "🔇 Sound isn't shared from the Mac program yet (picture only).",
 });
