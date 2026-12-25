@@ -13,10 +13,12 @@ const HOSTS = new Set([new URL(PGN_URL).host]);
 const isPgn = (u) => { try { return HOSTS.has(new URL(u).host); } catch { return false; } };
 async function resolveSite() {
   try {
-    const r = await net.fetch(`${PGN_URL.replace(/\/$/, "")}/api/settings`);
+    const get = (u) => net.fetch(u, { signal: AbortSignal.timeout(4000) }); // never hold up opening PGN
+    const r = await get(`${PGN_URL.replace(/\/$/, "")}/api/settings`);
     const site = r.ok ? (await r.json()).site_url : null;
     if (!site || !/^https:\/\//.test(site)) return;
-    const ok = await net.fetch(`${site.replace(/\/$/, "")}/api/settings`).then((x) => x.ok).catch(() => false);
+    // must really be PGN (a new domain's "parked" page also answers ok)
+    const ok = await get(`${site.replace(/\/$/, "")}/api/settings`).then(async (x) => x.ok && "agency_link" in (await x.json())).catch(() => false);
     if (ok) { HOSTS.add(new URL(site).host); PGN_URL = site; } // only switch when the new address really works
   } catch {}
 }
