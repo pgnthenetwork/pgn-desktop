@@ -1,10 +1,16 @@
 # 🖥️ Builds the PGN Windows (.exe) and Mac (.dmg) program and attaches them to a GitHub Release.
 # Run it from GitHub → Actions → "PGN desktop program" → Run workflow, or push a tag like desktop-v1.0.0.
-# Windows and Mac each add their own file to the release, so one waiting on GitHub never holds up the other.
+# Both files go on the release for the version in package.json, so Windows and Mac can even be built separately.
 name: PGN desktop program
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Build which program"
+        type: choice
+        options: [both, windows, mac]
+        default: both
   push:
     tags: ["desktop-v*"]
 
@@ -16,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.only == 'windows' && '["windows-latest"]' || inputs.only == 'mac' && '["macos-15-intel"]' || '["windows-latest","macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -24,6 +30,10 @@ jobs:
         with:
           node-version: 22
       - run: yarn install --frozen-lockfile
+      - name: Version
+        id: v
+        shell: bash
+        run: echo "tag=desktop-v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Build Windows program
         if: runner.os == 'Windows'
         run: yarn dist:win
@@ -34,7 +44,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('desktop-build-{0}', github.run_number) }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.v.outputs.tag }}
           name: PGN for Windows and Mac
           body: |
             Download **PGN-Setup.exe** for Windows or **PGN.dmg** for Mac.
