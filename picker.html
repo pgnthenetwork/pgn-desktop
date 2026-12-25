@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Share with PGN Movie Night</title>
+<style>
+  body { margin: 0; font-family: -apple-system, "Segoe UI", sans-serif; background: #0D0B1A; color: #fff; }
+  header { padding: 16px 20px 8px; font-size: 18px; font-weight: 800; }
+  .tabs { display: flex; gap: 8px; padding: 0 20px 12px; }
+  .tabs button { border: 0; border-radius: 999px; padding: 10px 16px; font-weight: 700; background: #1f1b35; color: #fff; cursor: pointer; }
+  .tabs button.on { background: #7C5CFF; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 0 20px 20px; max-height: 420px; overflow-y: auto; }
+  .src { background: #1f1b35; border: 2px solid transparent; border-radius: 12px; padding: 8px; cursor: pointer; text-align: left; color: #fff; }
+  .src:hover, .src:focus { border-color: #7C5CFF; outline: none; }
+  .src img.t { width: 100%; aspect-ratio: 16/10; object-fit: contain; background: #000; border-radius: 8px; }
+  .name { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name img { width: 16px; height: 16px; }
+  footer { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-top: 1px solid #2a2547; font-size: 12px; color: #b9b3d6; }
+  footer button { border: 0; border-radius: 999px; padding: 10px 18px; background: #2a2547; color: #fff; font-weight: 700; cursor: pointer; }
+</style></head>
+<body>
+<header>🎬 What do you want to share?</header>
+<div class="tabs"><button id="t-screen" class="on">Whole screen</button><button id="t-window">One app</button></div>
+<div class="grid" id="grid"></div>
+<footer><span id="note"></span><button id="cancel">Cancel</button></footer>
+<script>
+  const { pick, cancel, list, soundNote } = window.pgnPicker;
+  let all = [], kind = "screen";
+  const grid = document.getElementById("grid");
+  function draw() {
+    grid.innerHTML = "";
+    all.filter((s) => s.id.startsWith(kind)).forEach((s) => {
+      const b = document.createElement("button"); b.className = "src";
+      b.innerHTML = `<img class="t" src="${s.thumb}"><div class="name">${s.icon ? `<img src="${s.icon}">` : ""}<span></span></div>`;
+      b.querySelector("span").textContent = s.name;
+      b.onclick = () => pick(s.id);
+      grid.appendChild(b);
+    });
+    if (!grid.children.length) grid.innerHTML = "<p style='color:#b9b3d6'>Nothing to show here.</p>";
+  }
+  for (const k of ["screen", "window"]) document.getElementById("t-" + k).onclick = () => {
+    kind = k; document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.id === "t-" + k)); draw();
+  };
+  document.getElementById("cancel").onclick = cancel;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") cancel(); });
+  document.getElementById("note").textContent = soundNote;
+  list().then((l) => { all = l; draw(); });
+</script>
+</body></html>

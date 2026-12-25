@@ -1,6 +1,6 @@
 // PGN for Windows and Mac: a window around the PGN web app, with a tray / menu bar icon,
 // unread count on the icon and "open at sign-in".
-const { app, BrowserWindow, Menu, Tray, nativeImage, shell, ipcMain, dialog, net } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell, ipcMain, dialog, net, desktopCapturer, systemPreferences } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -32,7 +32,40 @@ function createWindow() {
   win.webContents.on("will-navigate", (e, url) => { if (new URL(url).host !== HOST) { e.preventDefault(); shell.openExternal(url); } });
   // Closing the window keeps PGN running in the tray / menu bar
   win.on("close", (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
-  win.webContents.session.setPermissionRequestHandler((_wc, perm, done) => done(["notifications", "media", "clipboard-read", "fullscreen"].includes(perm)));
+  win.webContents.session.setPermissionRequestHandler((_wc, perm, done) => done(["notifications", "media", "clipboard-read", "fullscreen", "display-capture"].includes(perm)));
+  // 🎬 Movie Night "Share": our own picker for a whole screen or one app (sound included on Windows)
+  win.webContents.session.setDisplayMediaRequestHandler(async (_req, callback) => {
+    try {
+      if (process.platform === "darwin" && systemPreferences.getMediaAccessStatus("screen") !== "granted") {
+        // first time on a Mac: macOS asks; PGN must be switched on in Screen Recording, then reopened
+        await desktopCapturer.getSources({ types: ["screen"] }).catch(() => {});
+      }
+      const id = await pickSource();
+      if (!id) return callback({});
+      const src = (await desktopCapturer.getSources({ types: ["screen", "window"] })).find((s) => s.id === id);
+      if (!src) return callback({});
+      callback({ video: src, ...(process.platform === "win32" ? { audio: "loopback" } : {}) });
+    } catch { callback({}); }
+  }, { useSystemPicker: false });
+  win.webContents.session.setPermissionCheckHandler((_wc, perm) => ["notifications", "media", "clipboard-read", "fullscreen", "display-capture"].includes(perm));
+  if (process.platform === "darwin") systemPreferences.askForMediaAccess("microphone").catch(() => {});
+}
+
+let picker = null;
+function pickSource() {
+  return new Promise((resolve) => {
+    if (picker) { picker.focus(); return resolve(""); }
+    picker = new BrowserWindow({ width: 760, height: 600, parent: win, modal: true, resizable: false, minimizable: false, title: "Share with PGN Movie Night",
+      backgroundColor: "#0D0B1A", autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "picker-preload.js"), contextIsolation: true, sandbox: true } });
+    let done = false;
+    const finish = (id) => { if (done) return; done = true; ipcMain.removeAllListeners("picker:pick"); ipcMain.removeHandler("picker:list"); const p = picker; picker = null; p?.destroy(); resolve(id); };
+    ipcMain.handle("picker:list", async () => (await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: true }))
+      .filter((s) => !/^PGN$|Share with PGN/.test(s.name))
+      .map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL(), icon: s.appIcon ? s.appIcon.toDataURL() : null })));
+    ipcMain.on("picker:pick", (_e, id) => finish(id));
+    picker.on("closed", () => finish(""));
+    picker.loadFile(path.join(__dirname, "picker.html"));
+  });
 }
 
 function createTray() {

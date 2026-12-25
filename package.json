@@ -1,7 +1,7 @@
 {
   "name": "pgn-desktop",
   "productName": "PGN",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "PGN for Windows and Mac",
   "main": "main.js",
   "author": "PGN",
@@ -24,12 +24,14 @@
       "buildResources": "build"
     },
     "files": [
-      "main.js",
-      "preload.js",
-      "config.json",
-      "build/tray.png",
+      "build/dot.png",
       "build/icon.png",
-      "build/dot.png"
+      "build/tray.png",
+      "config.json",
+      "main.js",
+      "picker-preload.js",
+      "picker.html",
+      "preload.js"
     ],
     "win": {
       "target": [
@@ -62,7 +64,13 @@
       "identity": "-",
       "hardenedRuntime": false,
       "category": "public.app-category.social-networking",
-      "artifactName": "PGN.dmg"
+      "artifactName": "PGN.dmg",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Talk in Movie Night voice and Agency calls",
+        "NSScreenCaptureUsageDescription": "Share your screen or an app in Movie Night"
+      }
     },
     "publish": [
       {
