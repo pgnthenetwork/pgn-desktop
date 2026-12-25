@@ -6,21 +6,27 @@ const fs = require("fs");
 
 const cfgFile = path.join(__dirname, "config.json");
 const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, "utf8")) : {};
-let PGN_URL = process.env.PGN_URL || cfg.url || "https://pgn-hub.emergent.host";
-// 🌐 PGN's own web address: once Rio sets one in Admin → Settings (and it opens), the program switches to it by itself.
-// Both addresses count as PGN, so links between them stay inside the program.
-const HOSTS = new Set([new URL(PGN_URL).host]);
+let PGN_URL = process.env.PGN_URL || cfg.url || "https://pgnhq.us";
+// 🌐 PGN's addresses, best first. The program opens the first one that really answers as PGN
+// (a new domain's "parked" page doesn't count), and follows the admin "PGN web address" setting too.
+const CANDIDATES = [...new Set([PGN_URL, ...(cfg.fallbacks || []), "https://pgnhq.us", "https://pgn-hub.emergent.host"])];
+const HOSTS = new Set(CANDIDATES.map((u) => new URL(u).host).concat(["www.pgnhq.us"]));
 const isPgn = (u) => { try { return HOSTS.has(new URL(u).host); } catch { return false; } };
+const get = (u) => net.fetch(u, { signal: AbortSignal.timeout(4000) }); // never hold up opening PGN for long
+const isPgnSite = (base) => get(`${base.replace(/\/$/, "")}/api/settings`).then(async (x) => (x.ok ? await x.json() : null)).then((j) => (j && "agency_link" in j ? j : null)).catch(() => null);
 async function resolveSite() {
-  try {
-    const get = (u) => net.fetch(u, { signal: AbortSignal.timeout(4000) }); // never hold up opening PGN
-    const r = await get(`${PGN_URL.replace(/\/$/, "")}/api/settings`);
-    const site = r.ok ? (await r.json()).site_url : null;
-    if (!site || !/^https:\/\//.test(site)) return;
-    // must really be PGN (a new domain's "parked" page also answers ok)
-    const ok = await get(`${site.replace(/\/$/, "")}/api/settings`).then(async (x) => x.ok && "agency_link" in (await x.json())).catch(() => false);
-    if (ok) { HOSTS.add(new URL(site).host); PGN_URL = site; } // only switch when the new address really works
-  } catch {}
+  for (const base of CANDIDATES) {
+    const j = await isPgnSite(base);
+    if (!j) continue;
+    PGN_URL = base;
+    const site = j.site_url;
+    if (site && /^https:\/\//.test(site) && site.replace(/\/$/, "") !== base.replace(/\/$/, "") && (await isPgnSite(site))) {
+      HOSTS.add(new URL(site).host);
+      PGN_URL = site;
+    }
+    return;
+  }
+  PGN_URL = "https://pgn-hub.emergent.host"; // nothing answered (offline?): the address that has always worked
 }
 
 let win = null;

@@ -1,5 +1,7 @@
 # 🖥️ PGN for Windows and Mac
 
+🌐 **On the web:** [pgnhq.us](https://pgnhq.us)
+
 The PGN desktop program opens PGN in its own window on your computer. It uses the same PGN account, chats, DMs, Movie Night and Agency as the phone app and the PGN website. It is all one network.
 
 ## What you get
@@ -48,8 +50,10 @@ GitHub builds the program for you. Nothing needs to be installed on your own com
 The program opens the address in `config.json`:
 
 ```json
-{ "url": "https://pgn-hub.emergent.host" }
+{ "url": "https://pgnhq.us", "fallbacks": ["https://pgn-hub.emergent.host"] }
 ```
+
+It opens **pgnhq.us** when that works, and otherwise falls back to the old address.
 
 **Got your own domain (like pgn.gg)?** You don't need a new build. Put it in **PGN Admin → Settings → PGN web address**. Programs from 1.3.0 on check it when they open, and switch to it once it works. The old address keeps working too.
 

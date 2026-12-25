@@ -1,3 +1,6 @@
 {
-  "url": "https://pgn-hub.emergent.host"
+  "url": "https://pgnhq.us",
+  "fallbacks": [
+    "https://pgn-hub.emergent.host"
+  ]
 }
