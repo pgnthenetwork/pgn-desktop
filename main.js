@@ -1,6 +1,6 @@
 // PGN for Windows and Mac: a window around the PGN web app, with a tray / menu bar icon,
 // unread count on the icon and "open at sign-in".
-const { app, BrowserWindow, Menu, Tray, nativeImage, shell, ipcMain } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell, ipcMain, dialog, net } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -44,6 +44,9 @@ function createTray() {
     { label: "Open PGN", click: () => { win.show(); win.focus(); } },
     { label: "Open at sign-in", type: "checkbox", checked: openAtLogin(), click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked, openAsHidden: true }) },
     { type: "separator" },
+    { label: `PGN ${app.getVersion()}`, enabled: false },
+    { label: "Check for updates", click: () => checkUpdates(true) },
+    { type: "separator" },
     { label: "Quit PGN", click: () => { quitting = true; app.quit(); } },
   ]);
   tray.setContextMenu(menu());
@@ -62,10 +65,55 @@ ipcMain.on("pgn:badge", (_e, n) => {
   if (count && win && !win.isFocused() && process.platform === "win32") win.flashFrame(true);
 });
 
+// ⬆️ Updates. Windows downloads new versions by itself and asks to restart;
+// Mac (unsigned, so it can't install by itself) shows a pop-up that opens the download page.
+const REPO = "pgnthenetwork/pgn-desktop";
+const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+let winUpdater = null;
+let updateReady = false;
+function setupWindowsUpdates() {
+  winUpdater = require("electron-updater").autoUpdater;
+  winUpdater.autoDownload = true;
+  winUpdater.autoInstallOnAppQuit = true;
+  winUpdater.on("update-downloaded", async (info) => {
+    if (updateReady) return;
+    updateReady = true;
+    const r = await dialog.showMessageBox(win, { type: "info", buttons: ["Restart now", "Later"], defaultId: 0, cancelId: 1,
+      title: "PGN update", message: `PGN ${info.version} is ready`, detail: "Restart PGN to finish updating. If you pick Later, it installs the next time PGN closes." });
+    if (r.response === 0) { quitting = true; winUpdater.quitAndInstall(); }
+  });
+  winUpdater.on("error", () => {});
+}
+async function checkUpdates(manual = false) {
+  if (!app.isPackaged) return;
+  try {
+    if (process.platform === "win32") {
+      const r = await winUpdater.checkForUpdates();
+      if (manual && (!r || !newer(r.updateInfo.version, app.getVersion()))) dialog.showMessageBox(win, { type: "info", message: "PGN is up to date", detail: `You have PGN ${app.getVersion()}.` });
+      return;
+    }
+    const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { "User-Agent": "PGN" } });
+    const rel = await res.json();
+    const latest = String(rel.tag_name || "").replace(/^[^0-9]*/, "");
+    if (latest && newer(latest, app.getVersion())) {
+      const r = await dialog.showMessageBox(win, { type: "info", buttons: ["Download", "Later"], defaultId: 0, cancelId: 1,
+        title: "PGN update", message: `PGN ${latest} is out`, detail: "Download the new PGN.dmg and drag it into Applications to replace this version." });
+      if (r.response === 0) shell.openExternal(rel.html_url || `https://github.com/${REPO}/releases/latest`);
+    } else if (manual) {
+      dialog.showMessageBox(win, { type: "info", message: "PGN is up to date", detail: `You have PGN ${app.getVersion()}.` });
+    }
+  } catch {
+    if (manual) dialog.showMessageBox(win, { type: "warning", message: "Couldn't check for updates", detail: "Check your internet and try again." });
+  }
+}
+
 app.whenReady().then(() => {
   app.setAppUserModelId("com.pgn.desktop");
   createWindow();
   createTray();
+  if (process.platform === "win32" && app.isPackaged) setupWindowsUpdates();
+  setTimeout(() => checkUpdates(), 10_000); // shortly after opening…
+  setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000); // …and every 6 hours while running
   app.on("activate", () => { win.show(); });
 });
 app.on("before-quit", () => { quitting = true; });

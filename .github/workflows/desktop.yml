@@ -1,5 +1,6 @@
 # 🖥️ Builds the PGN Windows (.exe) and Mac (.dmg) program and attaches them to a GitHub Release.
-# Run it from GitHub → Actions → "PGN desktop program" → Run workflow, or push a tag like desktop-v1.0.0.
+# Run it from GitHub → Actions → "PGN desktop program" → Run workflow, or push a tag like v1.1.0.
+# latest.yml lets installed Windows programs update themselves; bump "version" in package.json for each new release.
 # Both files go on the release for the version in package.json, so Windows and Mac can even be built separately.
 name: PGN desktop program
 
@@ -12,7 +13,7 @@ on:
         options: [both, windows, mac]
         default: both
   push:
-    tags: ["desktop-v*"]
+    tags: ["v*"]
 
 permissions:
   contents: write
@@ -29,11 +30,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: yarn install --frozen-lockfile
+      - run: yarn install  # not frozen: picks up new dependencies like the auto-updater
       - name: Version
         id: v
         shell: bash
-        run: echo "tag=desktop-v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Build Windows program
         if: runner.os == 'Windows'
         run: yarn dist:win
@@ -53,3 +54,5 @@ jobs:
           files: |
             dist/*.exe
             dist/*.dmg
+            dist/*.blockmap
+            dist/latest*.yml

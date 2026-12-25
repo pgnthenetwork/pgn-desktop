@@ -10,6 +10,7 @@ The PGN desktop program opens PGN in its own window on your computer. It uses th
 - **One window at a time.** Opening PGN again brings the window you already have to the front.
 - **Pop-out windows.** A DM or the movie can open in its own small window.
 - **Movie Night voice and Agency calls.** Hold **Space** to talk.
+- **Updates itself.** On Windows, new versions download in the background and PGN asks you to restart. On Mac, a pop-up tells you a new version is out and opens the download page. You can also use **Check for updates** in the tray / menu bar menu.
 - **Safe links.** Links to other websites open in your normal browser.
 
 ## Download and install
@@ -36,11 +37,11 @@ GitHub builds the program for you. Nothing needs to be installed on your own com
 
 1. Make sure the latest PGN is **published**, because the program loads the live PGN website.
 2. On GitHub, open the **Actions** tab, then **"PGN desktop program"**, then **Run workflow**.
-   - Or push a tag such as `desktop-v1.0.1`.
+   - Or push a tag such as `v1.1.1`.
 3. Wait about 10 minutes. `PGN-Setup.exe` and `PGN.dmg` then appear on the **Releases** page.
 4. To show the **Download** button inside PGN, paste the Releases page link into **Admin → Settings → Windows / Mac download**.
 
-To change the version number, edit `"version"` in `package.json` before you run the build.
+**Before each new build, raise `"version"` in `package.json`** (for example 1.1.0 → 1.1.1). Installed programs only update when the version number goes up.
 
 ### Which PGN address the program opens
 
@@ -76,4 +77,3 @@ yarn dist:mac     # builds PGN.dmg (on a Mac)
 ## Coming later
 
 - Signed Windows and Mac program, so the first-time warning goes away. This needs paid Microsoft and Apple certificates.
-- Automatic updates inside the program.
