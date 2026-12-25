@@ -6,8 +6,20 @@ const fs = require("fs");
 
 const cfgFile = path.join(__dirname, "config.json");
 const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, "utf8")) : {};
-const PGN_URL = process.env.PGN_URL || cfg.url || "https://pgn-hub.emergent.host";
-const HOST = new URL(PGN_URL).host;
+let PGN_URL = process.env.PGN_URL || cfg.url || "https://pgn-hub.emergent.host";
+// 🌐 PGN's own web address: once Rio sets one in Admin → Settings (and it opens), the program switches to it by itself.
+// Both addresses count as PGN, so links between them stay inside the program.
+const HOSTS = new Set([new URL(PGN_URL).host]);
+const isPgn = (u) => { try { return HOSTS.has(new URL(u).host); } catch { return false; } };
+async function resolveSite() {
+  try {
+    const r = await net.fetch(`${PGN_URL.replace(/\/$/, "")}/api/settings`);
+    const site = r.ok ? (await r.json()).site_url : null;
+    if (!site || !/^https:\/\//.test(site)) return;
+    const ok = await net.fetch(`${site.replace(/\/$/, "")}/api/settings`).then((x) => x.ok).catch(() => false);
+    if (ok) { HOSTS.add(new URL(site).host); PGN_URL = site; } // only switch when the new address really works
+  } catch {}
+}
 
 let win = null;
 let tray = null;
@@ -26,10 +38,10 @@ function createWindow() {
   win.loadURL(`${PGN_URL.replace(/\/$/, "")}/feed`);
   // Links to other sites open in the normal browser
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (new URL(url).host !== HOST) { shell.openExternal(url); return { action: "deny" }; }
+    if (!isPgn(url)) { shell.openExternal(url); return { action: "deny" }; }
     return { action: "allow" };
   });
-  win.webContents.on("will-navigate", (e, url) => { if (new URL(url).host !== HOST) { e.preventDefault(); shell.openExternal(url); } });
+  win.webContents.on("will-navigate", (e, url) => { if (!isPgn(url)) { e.preventDefault(); shell.openExternal(url); } });
   // Closing the window keeps PGN running in the tray / menu bar
   win.on("close", (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
   win.webContents.session.setPermissionRequestHandler((_wc, perm, done) => done(["notifications", "media", "clipboard-read", "fullscreen", "display-capture"].includes(perm)));
@@ -144,7 +156,8 @@ async function checkUpdates(manual = false) {
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  await resolveSite();
   app.setAppUserModelId("com.pgn.desktop");
   createWindow();
   createTray();

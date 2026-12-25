@@ -51,7 +51,7 @@ The program opens the address in `config.json`:
 { "url": "https://pgn-hub.emergent.host" }
 ```
 
-If PGN moves to a new web address, update it there and run the build again.
+**Got your own domain (like pgn.gg)?** You don't need a new build. Put it in **PGN Admin → Settings → PGN web address**. Programs from 1.3.0 on check it when they open, and switch to it once it works. The old address keeps working too.
 
 ## 🍎 Build PGN for Mac (for Rio, on your own Mac)
 
