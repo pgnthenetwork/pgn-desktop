@@ -1,0 +1,28 @@
+{
+  "name": "pgn-desktop",
+  "productName": "PGN",
+  "version": "1.0.0",
+  "description": "PGN for Windows and Mac",
+  "main": "main.js",
+  "author": "PGN",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.pgn.desktop",
+    "productName": "PGN",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "config.json", "build/tray.png", "build/icon.png", "build/dot.png"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png", "artifactName": "PGN-Setup.exe" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "PGN" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon.png", "identity": "-", "hardenedRuntime": false, "category": "public.app-category.social-networking", "artifactName": "PGN.dmg" }
+  }
+}

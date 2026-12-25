@@ -1,0 +1,55 @@
+# 🖥️ Builds the PGN Windows (.exe) and Mac (.dmg) program and attaches them to a GitHub Release.
+# Run it from GitHub → Actions → "PGN desktop program" → Run workflow, or push a tag like desktop-v1.0.0.
+name: PGN desktop program
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: yarn install --frozen-lockfile
+      - name: Build Windows program
+        if: runner.os == 'Windows'
+        run: yarn dist:win
+      - name: Build Mac program (unsigned)
+        if: runner.os == 'macOS'
+        run: yarn dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pgn-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('desktop-build-{0}', github.run_number) }}
+          name: PGN for Windows and Mac
+          body: |
+            Download **PGN-Setup.exe** for Windows or **PGN.dmg** for Mac.
+            First open: Windows may say "Windows protected your PC" → More info → Run anyway.
+            Mac: open PGN once, then System Settings → Privacy & Security → "Open Anyway" next to PGN.
+          files: out/**/*
