@@ -1,5 +1,5 @@
 # 🖥️ Builds the PGN Windows (.exe) and Mac (.dmg) program and attaches them to a GitHub Release.
-# Run it from GitHub → Actions → "PGN desktop program" → Run workflow, or push a tag like v1.1.0.
+# Runs by itself whenever package.json changes on main (bump "version" to release), or from GitHub → Actions → "PGN desktop program" → Run workflow.
 # latest.yml lets installed Windows programs update themselves; bump "version" in package.json for each new release.
 # Both files go on the release for the version in package.json, so Windows and Mac can even be built separately.
 name: PGN desktop program
@@ -14,6 +14,8 @@ on:
         default: both
   push:
     tags: ["v*"]
+    branches: [main]
+    paths: [package.json]
 
 permissions:
   contents: write
@@ -23,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.only == 'windows' && '["windows-latest"]' || inputs.only == 'mac' && '["macos-15-intel"]' || '["windows-latest","macos-15-intel"]') }}
+        os: ${{ fromJSON(inputs.only == 'windows' && '["windows-latest"]' || inputs.only == 'mac' && '["macos-latest"]' || '["windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -38,11 +40,25 @@ jobs:
       - name: Build Windows program
         if: runner.os == 'Windows'
         run: yarn dist:win
-      - name: Build Mac program (unsigned)
+      - name: Build Mac program (signed + notarized when the Apple secrets are added, otherwise unsigned)
         if: runner.os == 'macOS'
-        run: yarn dist:mac
+        shell: bash
+        timeout-minutes: 60
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$MAC_CERT_P12_BASE64" ] && [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "Signing with Developer ID and notarizing (Mac updates install by themselves)"
+            export CSC_LINK="$MAC_CERT_P12_BASE64" CSC_KEY_PASSWORD="$MAC_CERT_PASSWORD"
+            yarn dist:mac -c.mac.hardenedRuntime=true -c.mac.notarize=true
+          else
+            echo "::warning::Apple signing secrets not added yet, building an unsigned Mac program (it shows a Download button for updates)"
+            CSC_IDENTITY_AUTO_DISCOVERY=false yarn dist:mac -c.mac.identity=- -c.mac.hardenedRuntime=false
+          fi
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.v.outputs.tag }}
@@ -54,5 +70,6 @@ jobs:
           files: |
             dist/*.exe
             dist/*.dmg
+            dist/*.zip
             dist/*.blockmap
             dist/latest*.yml
