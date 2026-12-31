@@ -1,7 +1,7 @@
 {
   "name": "pgn-desktop",
   "productName": "PGN",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "PGN for Windows and Mac",
   "main": "main.js",
   "author": "PGN",
@@ -58,13 +58,17 @@
           "arch": [
             "universal"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
         }
       ],
       "icon": "build/icon.png",
-      "identity": "-",
-      "hardenedRuntime": false,
       "category": "public.app-category.social-networking",
-      "artifactName": "PGN.dmg",
+      "artifactName": "PGN.${ext}",
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
@@ -79,7 +83,10 @@
         "repo": "pgn-desktop",
         "releaseType": "release"
       }
-    ]
+    ],
+    "dmg": {
+      "title": "PGN"
+    }
   },
   "dependencies": {
     "electron-updater": "^6.3.9"
